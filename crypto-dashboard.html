@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Crypto Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #ffffff;
+      font-family: Arial, sans-serif;
+      color: #111;
+      font-size: 16px;
+    }
+    .coin {
+      margin-bottom: 30px;
+    }
+    .label {
+      font-weight: 600;
+      margin-bottom: 5px;
+      font-size: 18px;
+    }
+    .price {
+      font-size: 20px;
+      margin-bottom: 10px;
+    }
+    canvas {
+      width: 100% !important;
+      height: 80px !important;
+    }
+  </style>
+</head>
+<body>
+  <div id="wrapper"></div>
+
+  <script>
+    const coins = [
+      { id: 'bitcoin', label: 'BTC/USD' },
+      { id: 'ethereum', label: 'ETH/USD' },
+      { id: 'solana', label: 'SOL/USD' },
+      { id: 'ripple', label: 'XRP/USD' },
+      { id: 'avalanche-2', label: 'AVAX/USD' }
+    ];
+
+    const wrapper = document.getElementById("wrapper");
+    const coinData = {};
+
+    coins.forEach(c => {
+      wrapper.innerHTML += `
+        <div class="coin">
+          <div class="label">${c.label}</div>
+          <div id="price-${c.id}" class="price">Loading...</div>
+          <canvas id="chart-${c.id}"></canvas>
+        </div>
+      `;
+      coinData[c.id] = {
+        chart: null,
+        history: []
+      };
+    });
+
+    async function updatePrices() {
+      try {
+        const res = await fetch(
+          "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,solana,ripple,avalanche-2&vs_currencies=usd"
+        );
+        const data = await res.json();
+
+        coins.forEach(c => {
+          const price = data[c.id].usd;
+          document.getElementById(`price-${c.id}`).innerText =
+            "$" + price.toLocaleString();
+
+          coinData[c.id].history.push(price);
+          if (coinData[c.id].history.length > 30) {
+            coinData[c.id].history.shift();
+          }
+
+          drawChart(c.id);
+        });
+      } catch (e) {
+        console.error("Price error:", e);
+      }
+    }
+
+    function drawChart(coinId) {
+      const ctx = document.getElementById(`chart-${coinId}`).getContext("2d");
+
+      if (coinData[coinId].chart) {
+        coinData[coinId].chart.destroy();
+      }
+
+      coinData[coinId].chart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: coinData[coinId].history.map(() => ""),
+          datasets: [
+            {
+              data: coinData[coinId].history,
+              borderWidth: 2,
+              borderColor: "#0066ff",
+              pointRadius: 0,
+              tension: 0.3
+            }
+          ]
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { display: false },
+            y: { display: false }
+          },
+          responsive: true,
+          maintainAspectRatio: false
+        }
+      });
+    }
+
+    updatePrices();
+    setInterval(updatePrices, 15000);
+  </script>
+</body>
+</html>
